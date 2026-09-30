@@ -29,7 +29,17 @@ def get_order_status(order_id: str) -> str:
     raise NotImplementedError("Executed by the get_order_status_tool task")
 
 
-TOOLS = [get_order_status]
+@tool
+def cancel_order(order_id: str, reason: str) -> str:
+    """Cancel an order, given its order ID and a reason for the cancellation.
+
+    Returns {"found": true} if the order exists and the cancellation was signaled,
+    or {"found": false} if it doesn't. Pass the bare order ID, without any prefix.
+    """
+    raise NotImplementedError("Executed by the cancel_order_tool task")
+
+
+TOOLS = [get_order_status, cancel_order]
 
 _client: Client | None = None
 
@@ -78,10 +88,32 @@ async def get_order_status_tool(order_id: str) -> str:
     return f'{{"found": true, "status": "{status}"}}'
 
 
+async def _signal_order(order_id: str, signal_name: str, arg: str) -> str:
+    """Signal the order's Workflow. No such order is a normal outcome the model can report."""
+    client = await _temporal_client()
+    handle = client.get_workflow_handle(f"{ORDER_WORKFLOW_ID_PREFIX}{order_id}")
+    try:
+        await handle.signal(signal_name, arg)
+    except RPCError as err:
+        if err.status == RPCStatusCode.NOT_FOUND:
+            return '{"found": false}'
+        raise
+    return '{"found": true}'
+
+
+@task
+async def cancel_order_tool(order_id: str, reason: str) -> str:
+    """Signal cancelOrder on the order's Workflow. Runs as an Activity."""
+    return await _signal_order(order_id, "cancelOrder", reason)
+
+
 # Each tool's schema (the @tool above) maps to the task that runs it as an Activity.
 # To add a tool: a @tool for the schema, a @task for the work, and entries here,
 # in ALL_TASKS and in ACTIVITY_OPTIONS.
-TOOL_TASKS = {get_order_status.name: get_order_status_tool}
+TOOL_TASKS = {
+    get_order_status.name: get_order_status_tool,
+    cancel_order.name: cancel_order_tool,
+}
 
 
 @lg_entrypoint()
@@ -98,9 +130,9 @@ async def chat_agent(messages: list[dict]) -> list[dict]:
             messages.append({"role": "tool", "content": result, "tool_call_id": call["id"]})
 
 
-ALL_TASKS = [agent_think, get_order_status_tool]
+ALL_TASKS = [agent_think, get_order_status_tool, cancel_order_tool]
 
-# Every task must declare where it runs. Both do I/O, so both are Activities.
+# Every task must declare where it runs. They all do I/O, so they are all Activities.
 ACTIVITY_OPTIONS = {
     "agent_think": {
         "execute_in": "activity",
@@ -108,6 +140,11 @@ ACTIVITY_OPTIONS = {
         "retry_policy": RetryPolicy(maximum_attempts=3),
     },
     "get_order_status_tool": {
+        "execute_in": "activity",
+        "start_to_close_timeout": timedelta(seconds=10),
+        "retry_policy": RetryPolicy(maximum_attempts=2),
+    },
+    "cancel_order_tool": {
         "execute_in": "activity",
         "start_to_close_timeout": timedelta(seconds=10),
         "retry_policy": RetryPolicy(maximum_attempts=2),
