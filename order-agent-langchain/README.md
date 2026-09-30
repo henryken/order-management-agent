@@ -2,9 +2,9 @@
 
 A chat agent for order management, built with LangGraph and the Temporal LangGraph plugin
 (Public Preview). Each user gets one ambient Temporal Workflow, and chat happens through a
-Workflow Update. Deliberately bare for now (no tools).
+Workflow Update. It has one tool so far: get order status.
 
-- `order_agent/agent.py`: `@entrypoint` with one `agent_think` task (the LLM call), run as an Activity
+- `order_agent/agent.py`: `@entrypoint` with `agent_think` task (the LLM call) and `get_order_status_tool` task (queries the order's Workflow), each run as an Activity
 - `order_agent/workflow.py`: `OrderAssistantWorkflow` (`chat_message` Update, `end_chat` Signal)
 
 ```
