@@ -39,7 +39,17 @@ def cancel_order(order_id: str, reason: str) -> str:
     raise NotImplementedError("Executed by the cancel_order_tool task")
 
 
-TOOLS = [get_order_status, cancel_order]
+@tool
+def approve_dispatch(order_id: str, approver_email: str) -> str:
+    """Approve an order for dispatch, given its order ID and the email address of the approver.
+
+    Returns {"found": true} if the order exists and the approval was signaled,
+    or {"found": false} if it doesn't. Pass the bare order ID, without any prefix.
+    """
+    raise NotImplementedError("Executed by the approve_dispatch_tool task")
+
+
+TOOLS = [get_order_status, cancel_order, approve_dispatch]
 
 _client: Client | None = None
 
@@ -107,12 +117,19 @@ async def cancel_order_tool(order_id: str, reason: str) -> str:
     return await _signal_order(order_id, "cancelOrder", reason)
 
 
+@task
+async def approve_dispatch_tool(order_id: str, approver_email: str) -> str:
+    """Signal approveDispatch on the order's Workflow. Runs as an Activity."""
+    return await _signal_order(order_id, "approveDispatch", approver_email)
+
+
 # Each tool's schema (the @tool above) maps to the task that runs it as an Activity.
 # To add a tool: a @tool for the schema, a @task for the work, and entries here,
 # in ALL_TASKS and in ACTIVITY_OPTIONS.
 TOOL_TASKS = {
     get_order_status.name: get_order_status_tool,
     cancel_order.name: cancel_order_tool,
+    approve_dispatch.name: approve_dispatch_tool,
 }
 
 
@@ -130,7 +147,7 @@ async def chat_agent(messages: list[dict]) -> list[dict]:
             messages.append({"role": "tool", "content": result, "tool_call_id": call["id"]})
 
 
-ALL_TASKS = [agent_think, get_order_status_tool, cancel_order_tool]
+ALL_TASKS = [agent_think, get_order_status_tool, cancel_order_tool, approve_dispatch_tool]
 
 # Every task must declare where it runs. They all do I/O, so they are all Activities.
 ACTIVITY_OPTIONS = {
@@ -145,6 +162,11 @@ ACTIVITY_OPTIONS = {
         "retry_policy": RetryPolicy(maximum_attempts=2),
     },
     "cancel_order_tool": {
+        "execute_in": "activity",
+        "start_to_close_timeout": timedelta(seconds=10),
+        "retry_policy": RetryPolicy(maximum_attempts=2),
+    },
+    "approve_dispatch_tool": {
         "execute_in": "activity",
         "start_to_close_timeout": timedelta(seconds=10),
         "retry_policy": RetryPolicy(maximum_attempts=2),
