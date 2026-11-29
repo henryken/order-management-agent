@@ -13,7 +13,7 @@ async function runWorker() {
         connection,
         namespace: config.temporalNamespace,
         workflowsPath: require.resolve('./workflow'),
-        taskQueue: 'order-agent-queue',
+        taskQueue: 'agent-adk-queue',
         plugins: [
             // Injects the TemporalModel activities and bundler configs
             new GoogleAdkPlugin(),

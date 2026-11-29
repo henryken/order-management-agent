@@ -1,0 +1,17 @@
+[project]
+name = "order-management-agent-py"
+version = "0.1.0"
+description = "Order management chat agent: LangGraph on Temporal (Python)"
+requires-python = ">=3.11"
+dependencies = [
+    "temporalio-langgraph",
+    "langchain-openai",
+    "python-dotenv",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["order_agent"]

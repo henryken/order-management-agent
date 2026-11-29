@@ -8,14 +8,14 @@ async function runClient() {
     const client = new Client({connection, namespace: config.temporalNamespace});
 
     const userId = 'user-123';
-    const workflowId = `agent-${userId}`;
+    const workflowId = `agent-adk-${userId}`;
 
     // 1. Start the ambient Agent Workflow (or reuse one already running for this user)
     const handle = client.workflow.getHandle(workflowId);
     try {
         await client.workflow.start(orderAssistantWorkflow, {
             args: [userId],
-            taskQueue: 'order-agent-queue',
+            taskQueue: 'agent-adk-queue',
             workflowId,
         });
         console.log(`🤖 Agent Workflow started. ID: ${workflowId}`);

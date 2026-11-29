@@ -12,7 +12,7 @@ export async function orderAssistantWorkflow(userId: string): Promise<void> {
     const agent = new LlmAgent({
         name: 'order-assistant',
         // TemporalModel automatically executes LLM calls as retriable Activities
-        model: new TemporalModel('gemini-flash'),
+        model: new TemporalModel('gemini-hydrogen'),
         instruction: `
       You are an intelligent order management agent.
     `,

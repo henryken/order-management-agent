@@ -1,6 +1,6 @@
 # Dev container stack. The "app" container (where you run the worker, MCP server and client)
 # joins the network of the order-management-app dev container and reaches its Temporal
-# server by service name. Start that dev container first.
+# server by service name. The temporal service itself only exists once that stack is up.
 
 # Distinct project name; the default ("devcontainer", from the folder) would collide with
 # the order-management-app stack.
@@ -14,7 +14,7 @@ services:
     volumes:
       - ..:/workspaces/order-management-agent:cached
       # Linux-only node_modules, so the container does not overwrite the host's install
-      - node_modules:/workspaces/order-management-agent/node_modules
+      - node_modules:/workspaces/order-management-agent/order-agent-adk/node_modules
     environment:
       TEMPORAL_ADDRESS: temporal:7233
       # Dependency caches live in the repo (gitignored) so they survive container recreation
@@ -27,7 +27,8 @@ volumes:
 
 networks:
   order-management:
-    # Default network of the order-management-app dev container (its compose project is
-    # named "devcontainer" after the folder)
+    # Same name as the default network of the order-management-app dev container (its compose
+    # project is named "devcontainer" after the folder). Not external: whichever stack starts
+    # first creates it and the other reuses it. The second one prints a harmless warning
+    # ("exists but was not created for project ...").
     name: devcontainer_default
-    external: true
